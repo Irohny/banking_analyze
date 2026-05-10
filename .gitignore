@@ -1,0 +1,8 @@
+*.db
+*.csv
+*.pdf
+.ruff_cache
+.venv
+.vscode
+*.txt
+__pycache__

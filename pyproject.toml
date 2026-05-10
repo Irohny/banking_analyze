@@ -1,0 +1,16 @@
+[project]
+name = "finanzen"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "plotly>=6.1.2",
+    "streamlit>=1.45.1",
+]
+
+[dependency-groups]
+dev = [
+    "black>=25.1.0",
+    "ruff>=0.11.13",
+]

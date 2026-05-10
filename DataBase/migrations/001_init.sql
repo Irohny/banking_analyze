@@ -1,0 +1,37 @@
+CREATE TABLE nebenkosten_umlage (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    Position TEXT NOT NULL,
+    Betrag_EUR FLOAT NOT NULL,
+    Jahr INTEGER NOT NULL,
+    Umlegbar BOOLEAN NOT NULL
+);
+
+CREATE TABLE nebenkosten_zahlung (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    Monat TEXT NOT NULL,
+    Miete FLOAT NOT NULL,
+    Nebenkosten FLOAT NOT NULL,
+    Hausgeld FLOAT NOT NULL,
+    Jahr INTEGER NOT NULL
+);
+
+CREATE TABLE ausgaben (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    Raw_Text TEXT NOT NULL,
+    Betrag_EUR FLOAT NOT NULL,
+    Datum TEXT NOT NULL,
+    Tag TEXT NOT NULL,
+    Subtag TEXT NOT NULL 
+);
+
+CREATE TABLE extraced_files (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    Files TEXT NOT NULL
+);
+
+CREATE TABLE konto (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    Raw_Text TEXT NOT NULL,
+    Betrag_EUR FLOAT NOT NULL,
+    Datum TEXT NOT NULL
+);
