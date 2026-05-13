@@ -6,20 +6,43 @@ import streamlit as st
 from typing import List
 
 from Konnektoren.BaseConnector import BaseConnecotr
+import DataBase.database_handling as dh
+
+
+PDF_TABLE_COLUMNS = ["Datum Erläuterung", "Unnamed: 0", "Unnamed: 1", "Betrag EUR"]
 
 
 class DataExtraction(BaseConnecotr):
-    def __init__(self, path="./", mode="dev", load_new_data=False):
+    def __init__(self, path="./", mode="dev"):
+        self.mode = mode
         self.database_path = path + "DataBase/"
         self.raw_data_path = path + "Kontoauszüge/"
-        # search extracted files
-        self.extracted_files, self.df_konto, self.df_ausgaben = (
-            self.load_aggregated_data(self.database_path)
+        self.extracted_files = pd.DataFrame(columns=["Files"])
+        self.df_konto = pd.DataFrame(
+            columns=["Datum", "Betrag EUR", "Datum Erläuterung"]
         )
-        # load new data
-        if load_new_data:
-            self.load_and_process_raw_data()
-            st.session_state["load_data"] = False
+        self.df_ausgaben = pd.DataFrame(
+            columns=["Datum", "Betrag EUR", "Datum Erläuterung", "Tag", "Subtag"]
+        )
+        self._has_loaded_saved_data = False
+
+    def load_saved_data(self):
+        self.extracted_files, self.df_konto, self.df_ausgaben = self.load_aggregated_data(
+            self.database_path, self.mode
+        )
+        self._has_loaded_saved_data = True
+        return self
+
+    def import_new_files(self):
+        if not self._has_loaded_saved_data:
+            self.load_saved_data()
+        self.load_and_process_raw_data()
+        return self
+
+    def get_data(self):
+        if not self._has_loaded_saved_data:
+            self.load_saved_data()
+        return super().get_data()
 
     def load_and_process_raw_data(self, path: str = "./") -> None:
         """
@@ -40,7 +63,7 @@ class DataExtraction(BaseConnecotr):
         self.extracted_files = self.__combine_data(
             self.extracted_files, pd.DataFrame(files, columns=["Files"])
         )
-        self.__save_data(self.database_path)
+        self.__save_data(self.database_path, self.mode)
 
     def __combine_data(self, df1: pd.DataFrame, df2: pd.DataFrame) -> pd.DataFrame:
         """
@@ -64,9 +87,7 @@ class DataExtraction(BaseConnecotr):
 
         :param path: of database folder
         """
-        self.df_ausgaben.to_csv(path + mode + "Ausgaben.csv", index=False)
-        self.df_konto.to_csv(path + mode + "Konto.csv", index=False)
-        self.extracted_files.to_csv(path + mode + "Extracted_Files.csv", index=False)
+        dh.save_dashboard_data(self.df_konto, self.df_ausgaben, self.extracted_files)
 
     def __remove_processed_files(
         self, files: List[str], extracted_files: pd.DataFrame
@@ -80,6 +101,8 @@ class DataExtraction(BaseConnecotr):
         :return: list of not processed files
         """
         ds = pd.Series(files)
+        if extracted_files.empty or "Files" not in extracted_files.columns:
+            return ds.to_list()
         idx = ds[~(ds.isin(extracted_files["Files"].to_list()))].index
         return ds.loc[idx].to_list()
 
@@ -101,13 +124,13 @@ class DataExtraction(BaseConnecotr):
                 file, pages="all", stream=True, java_options="-Xms256m -Xmx2g"
             )
 
-            # Filterung der Tabellen, die die erwarteten Spaltennamen haben
-            filtered_tables = [
-                table
-                for table in tables
-                if list(table.columns)
-                == ["Datum Erläuterung", "Unnamed: 0", "Unnamed: 1", "Betrag EUR"]
-            ]
+            # Primär bleibt der exakte Match aktiv; nur bei kleinen Header-Abweichungen
+            # normalisieren wir in dasselbe erwartete Schema.
+            filtered_tables = []
+            for table in tables:
+                normalized_table = _self.__normalize_pdf_table(table)
+                if normalized_table is not None:
+                    filtered_tables.append(normalized_table)
 
             df.extend(filtered_tables)
             progbar.progress((i + 1) / n, f"Processed {i + 1}/{n}")
@@ -116,6 +139,31 @@ class DataExtraction(BaseConnecotr):
             return pd.concat(df).reset_index(drop=True)
         else:
             return pd.DataFrame()
+
+    def __normalize_pdf_table(self, table: pd.DataFrame) -> pd.DataFrame | None:
+        columns = list(table.columns)
+        if columns == PDF_TABLE_COLUMNS:
+            return table
+
+        if len(columns) != len(PDF_TABLE_COLUMNS):
+            return None
+
+        normalized_columns = [self.__normalize_column_name(column) for column in columns]
+        if normalized_columns[0] != self.__normalize_column_name(PDF_TABLE_COLUMNS[0]):
+            return None
+        if normalized_columns[-1] != self.__normalize_column_name(PDF_TABLE_COLUMNS[-1]):
+            return None
+        if not all(column.startswith("unnamed:") for column in normalized_columns[1:3]):
+            return None
+
+        normalized_table = table.copy()
+        normalized_table.columns = PDF_TABLE_COLUMNS
+        return normalized_table
+
+    def __normalize_column_name(self, column_name) -> str:
+        value = str(column_name).strip()
+        value = re.sub(r"\s+", " ", value)
+        return value.casefold()
 
     def __clean_data(self, df):
         if df.empty:

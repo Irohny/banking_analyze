@@ -2,25 +2,26 @@ import plotly.express as px
 
 
 def tag_percentage_plot(df, gehalt):
+    df_plot = df.copy()
 
     # Berechne den Anteil vom Gehalt für jede Metrik
     for metric in ["mean", "median", "q25", "q75"]:
-        df[metric + "_percentage"] = abs(df[metric]) / gehalt * 100
+        df_plot[metric + "_percentage"] = abs(df_plot[metric]) / gehalt * 100
 
     # Entferne die Tags 'Gehalt' und 'Wohnung'
     for feat in ["Gehalt", "Wohnung"]:
-        idx = df[df["Tag"] == feat].index
-        df.drop(index=idx, inplace=True)
+        idx = df_plot[df_plot["Tag"] == feat].index
+        df_plot = df_plot.drop(index=idx)
 
     # Berechnung der Rücklagen
-    total_sums = df.sum()
-    n = len(df)
-    df.at[n, "Tag"] = "Rücklagen"  # Setze Rücklagen-Tag
+    total_sums = df_plot.sum()
+    n = len(df_plot)
+    df_plot.at[n, "Tag"] = "Rücklagen"  # Setze Rücklagen-Tag
     for metric in ["mean", "median", "q25", "q75"]:
         value = 100 - total_sums.at[metric + "_percentage"]
-        df.at[n, metric + "_percentage"] = value if value > 0 else 0
+        df_plot.at[n, metric + "_percentage"] = value if value > 0 else 0
 
-    df.rename(
+    df_plot.rename(
         columns={
             "mean_percentage": "Mittelwert",
             "median_percentage": "Medianwert",
@@ -31,7 +32,7 @@ def tag_percentage_plot(df, gehalt):
     )
 
     # Daten in langes Format umwandeln für Plotly
-    df_long = df.melt(
+    df_long = df_plot.melt(
         id_vars="Tag",
         value_vars=["Obere Grenze", "Medianwert", "Mittelwert", "Untere Grenze"],
         var_name="Metrik",

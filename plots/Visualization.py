@@ -25,8 +25,9 @@ class Visualization:
             obj: Das Objekt für das Plotting (optional).
         """
 
-        # Markiere die Auswahl als 'Data'
-        df["Legende"] = "Data"
+        # Arbeite auf einer lokalen Kopie, um Seiteneffekte zu vermeiden.
+        df_base = df[[xfeature, yfeature]].copy()
+        df_base["Legende"] = "Data"
 
         # Überprüfe, ob Vorhersagen vorliegen
         if not pred.empty:
@@ -35,24 +36,24 @@ class Visualization:
 
             # Erstelle DataFrame für Vorhersagen
             df_forecast = pd.DataFrame(columns=[xfeature, yfeature, "Legende"])
-            last_date = df[xfeature].tail(1).iloc[0]
+            last_date = df_base[xfeature].tail(1).iloc[0]
 
             # Fülle den Vorhersagedatenrahmen
             df_forecast[xfeature] = [last_date, last_date + pd.Timedelta("30d")]
             df_forecast[yfeature] = [
-                df[yfeature].tail(1).iloc[0],
-                df[yfeature].tail(1).iloc[0] + total_expenses,
+                df_base[yfeature].tail(1).iloc[0],
+                df_base[yfeature].tail(1).iloc[0] + total_expenses,
             ]
             df_forecast["Legende"] = ["Forecast", "Forecast"]
 
             # Kombiniere die Datenrahmen
             df_plot = pd.concat(
-                [df[[xfeature, yfeature, "Legende"]].copy(), df_forecast],
+                [df_base[[xfeature, yfeature, "Legende"]].copy(), df_forecast],
                 ignore_index=True,
             )
         else:
             # Wenn keine Vorhersagen vorhanden sind, arbeite nur mit dem ursprünglichen DataFrame
-            df_plot = df[[xfeature, yfeature, "Legende"]].copy()
+            df_plot = df_base[[xfeature, yfeature, "Legende"]].copy()
 
         # Konvertiere das Datum in einen String für die Anzeige
         df_plot["date"] = df_plot[xfeature]

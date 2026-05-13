@@ -1,9 +1,6 @@
 import streamlit as st
 from DataBase.database_migration import run_migrations
 
-def reset_sst():
-    st.session_state["bilanz_selection"] = None
-
 
 def app(mode):
     # page layout

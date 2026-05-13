@@ -7,6 +7,8 @@ class DatabaseTabellen(Enum):
     AUSGABEN = "ausgaben"
     EXTRACTED_FILES = "extraced_files"
     KONTO = "konto"
+    TAG_RULES = "tag_rules"
+    TAGS = "tags"
 
 class Config:
     database: str = "finance.db"

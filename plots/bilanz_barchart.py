@@ -6,16 +6,19 @@ import plotly.graph_objs as go
 def bilanz_barchart(
     df: pd.DataFrame, xfeature: str, yfeature: str, obj: st = None, day_width: int = 15
 ):
-    df["Monatsbilanz"] = df[yfeature] - df[yfeature].shift(1)
-    df.dropna(inplace=True)
-    df["date"] = df[xfeature]  # .astype(str)
+    df_plot = df[[xfeature, yfeature]].copy()
+    df_plot["Monatsbilanz"] = df_plot[yfeature] - df_plot[yfeature].shift(1)
+    df_plot = df_plot.dropna().reset_index(drop=True)
+    df_plot["date"] = df_plot[xfeature]  # .astype(str)
     # Hinzufügen einer neuen Spalte zur Bestimmung der Farbe basierend auf dem Wert von 'Monatsbilanz'
-    df["color"] = df["Monatsbilanz"].apply(lambda x: "blue" if x > 0 else "red")
+    df_plot["color"] = df_plot["Monatsbilanz"].apply(
+        lambda x: "blue" if x > 0 else "red"
+    )
     # Erstellen des Plotly Balkendiagramms
     fig = go.Figure()
 
     # Hinzufügen der Balken manuell, um die Breite zu kontrollieren
-    for i, row in df.iterrows():
+    for i, row in df_plot.iterrows():
         fig.add_trace(
             go.Bar(
                 x=[row["date"]],

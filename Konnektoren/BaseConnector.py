@@ -1,7 +1,7 @@
 import pandas as pd
 from typing import List
 import os
-import json
+import DataBase.database_handling as dh
 
 
 class BaseConnecotr:
@@ -24,13 +24,17 @@ class BaseConnecotr:
         :return df_konto_saved: monthly konto data
         :return  df_ausgaben_saved: saved data on daily level
         """
-        df_ausgaben_saved = pd.read_csv(path + mode + "Ausgaben.csv")
-        df_ausgaben_saved["Datum"] = pd.to_datetime(df_ausgaben_saved["Datum"])
+        df_konto_saved = dh.fetch_konto_dataframe()
+        df_ausgaben_saved = dh.fetch_ausgaben_dataframe()
+        df_extracted = dh.fetch_extracted_files_dataframe()
 
-        df_konto_saved = pd.read_csv(path + mode + "Konto.csv")
-        df_konto_saved["Datum"] = pd.to_datetime(df_konto_saved["Datum"])
-
-        df_extracted = pd.read_csv(path + mode + "Extracted_Files.csv")
+        # Einmalige Kompatibilität: bestehende CSV-Daten in die DB übernehmen.
+        if df_konto_saved.empty and df_ausgaben_saved.empty:
+            loaded = dh.bootstrap_dashboard_data_from_csv(path, mode)
+            if loaded:
+                df_konto_saved = dh.fetch_konto_dataframe()
+                df_ausgaben_saved = dh.fetch_ausgaben_dataframe()
+                df_extracted = dh.fetch_extracted_files_dataframe()
 
         return df_extracted, df_konto_saved, df_ausgaben_saved
 
@@ -61,17 +65,21 @@ class BaseConnecotr:
         :return kw: keyword tag
         :return word: subtag
         --------
-        using keyword json from tagging_ausgaben funktion saved in database
+        using keyword rules from database
         """
+        description = "" if pd.isna(x) else str(x)
+        description_normalized = description.casefold()
+
         for kw in self.key_words:
 
             if len(self.key_words[kw]) == 0:
                 continue
             for word in self.key_words[kw]:
-                if word in x:
+                keyword = str(word).strip()
+                if keyword and keyword.casefold() in description_normalized:
                     return kw, word
 
-        return "Sonstiges", x
+        return "Sonstiges", description
 
     def tagging_ausgaben(self, df: pd.DataFrame) -> pd.DataFrame:
         """
@@ -79,9 +87,9 @@ class BaseConnecotr:
         :param df: ausgaben datframe
         :return df: ausgaben dataframe with new descriptions
         """
-        # load taggs
-        with open("./DataBase/taggs.json", "r") as file:
-            self.key_words = json.load(file)
+        self.key_words = dh.fetch_tag_rules()
+        if not self.key_words:
+            self.key_words = {"Sonstiges": []}
         # handling taggs and subtags
         gruppe_key = df["Datum Erläuterung"].apply(self.__tagging_with_key_words)
         df["Tag"] = ""
